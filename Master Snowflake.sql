@@ -250,3 +250,124 @@ FROM employees;
 
 SELECT * FROM employee_names;
 
+-- Procedures in Snowflake
+use raw_db.raw_schema;
+CREATE OR REPLACE TABLE customers (
+    customer_id INT AUTOINCREMENT PRIMARY KEY,
+    first_name STRING,
+    last_name STRING,
+    email STRING,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE OR REPLACE PROCEDURE insert_customer(p_first_name STRING, p_last_name STRING, p_email STRING)
+RETURNS STRING
+LANGUAGE SQL
+AS
+$$
+BEGIN
+    -- Insert a new record into the customers table
+    INSERT INTO customers (first_name, last_name, email)
+    VALUES (:p_first_name, :p_last_name, :p_email);
+
+    RETURN 'Customer inserted successfully';
+END;
+$$;
+
+CALL insert_customer('John', 'Doe', 'john.doe@gmail.com');
+select * from customers;
+
+CREATE OR REPLACE TABLE orders (
+    order_id STRING PRIMARY KEY,
+    product_id STRING,
+    quantity INT,
+    order_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE OR REPLACE TABLE order_logs (
+    log_id INT AUTOINCREMENT PRIMARY KEY,
+    order_id STRING,
+    log_message STRING,
+    log_timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE OR REPLACE PROCEDURE INSERT_ORDER_AND_LOG(P_ORDER_ID STRING,
+                                      P_PRODUCT_ID STRING,
+                                      P_QUANTITY INT)
+RETURNS STRING
+LANGUAGE SQL
+AS 
+$$
+BEGIN
+
+--INSERT INTO ORDERS TABLE
+INSERT INTO ORDERS(ORDER_ID,PRODUCT_ID,QUANTITY)
+VALUES(:P_ORDER_ID,:P_PRODUCT_ID,:P_QUANTITY);
+
+--INSERT INTO ORDER_LOG TABLE
+INSERT INTO ORDER_LOGS(ORDER_ID)
+VALUES(:P_ORDER_ID);
+
+RETURN 'Orderd and log inserted successfully';
+end;
+$$;
+
+CALL INSERT_ORDER_AND_LOG('1234ASDF','JKL123',1);
+CALL insert_order_and_log('ORD001', 'PROD001', 5);
+
+select * from orders;
+select * from order_logs;
+
+-- Create a main transactions table:
+CREATE OR REPLACE TABLE transactions (
+    transaction_id INT PRIMARY KEY,
+    customer_id STRING,
+    amount DECIMAL(10,2),
+    transaction_date DATE
+);
+-- Create an archive_transactions table:
+CREATE OR REPLACE TABLE archive_transactions (
+    transaction_id INT PRIMARY KEY,
+    customer_id STRING,
+    amount DECIMAL(10,2),
+    transaction_date DATE
+);
+
+INSERT INTO transactions (transaction_id, customer_id, amount, transaction_date) 
+VALUES (1, 'CUST001', 100.50, '2023-01-01'),
+       (2, 'CUST002', 250.75, '2022-12-15'),
+       (3, 'CUST003', 300.25, '2023-05-10'),
+       (4, 'CUST004', 150.00, '2022-11-20');
+
+CREATE OR REPLACE PROCEDURE archive_old_transactions()
+RETURNS STRING
+LANGUAGE SQL
+AS
+$$
+BEGIN
+    -- Insert old transactions into the archive table
+    INSERT INTO archive_transactions (transaction_id, customer_id, amount, transaction_date)
+    SELECT transaction_id, customer_id, amount, transaction_date
+    FROM transactions
+    WHERE transaction_date <= DATEADD(MONTH, -6, CURRENT_DATE);
+
+    -- Delete old transactions from the main table
+    DELETE FROM transactions
+    WHERE transaction_date <= DATEADD(MONTH, -6, CURRENT_DATE);
+
+    RETURN 'Old transactions archived successfully';
+END;
+$$;
+
+CALL archive_old_transactions();
+
+-- Check the archive_transactions table:
+SELECT * FROM archive_transactions;
+-- Check the transactions table to confirm that old records are removed:
+SELECT * FROM transactions;
+
+
+
+
+
+
